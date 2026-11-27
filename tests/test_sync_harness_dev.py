@@ -1,6 +1,7 @@
 import io
 import unittest
 from unittest.mock import Mock, patch
+from urllib.request import HTTPRedirectHandler
 
 from scripts import sync_harness_dev as sync
 
@@ -74,6 +75,17 @@ class ReleaseFixtureTest(unittest.TestCase):
 
 
 class SyncTest(unittest.TestCase):
+    def test_token_is_only_sent_to_fixed_release_api_and_not_on_redirects(self):
+        with patch.dict(sync.os.environ, {"GH_TOKEN": "fixture-token"}), patch.object(sync, "urlopen") as urlopen:
+            for url in (f"{sync.DOWNLOAD}/latest.json", NEW.url):
+                sync.open_url(url)
+                self.assertIsNone(urlopen.call_args.args[0].get_header("Authorization"))
+            sync.open_url(sync.RELEASE)
+            request = urlopen.call_args.args[0]
+        self.assertEqual(request.get_header("Authorization"), "Bearer fixture-token")
+        redirect = HTTPRedirectHandler().redirect_request(request, None, 302, "Found", {}, NEW.url)
+        self.assertIsNone(redirect.get_header("Authorization"))
+
     def test_verified_upgrade_and_second_read(self):
         read_pin = Mock(side_effect=[NEW, NEW])
         hash_download = Mock(return_value=NEW.sha256)

@@ -30,6 +30,8 @@ jobs:
           persist-credentials: false
       - run: python3 -m unittest discover -s tests -v
       - id: validate
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           candidate="$(python3 scripts/sync_harness_dev.py)"
@@ -55,6 +57,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - env:
           CANDIDATE: ${{ needs.verify.outputs.candidate }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           cask='Casks/the-harness@dev.rb'

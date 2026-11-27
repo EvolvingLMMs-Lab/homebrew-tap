@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 import time
@@ -79,7 +80,11 @@ def release_pin(manifest, release):
 
 
 def open_url(url):
-    return urlopen(Request(url, headers={"User-Agent": "lmms-lab-homebrew-dev-sync"}), timeout=25)
+    request = Request(url, headers={"User-Agent": "lmms-lab-homebrew-dev-sync"})
+    if url == RELEASE and (token := os.environ.get("GH_TOKEN")):
+        # Authenticate only the fixed API endpoint. Never forward credentials on redirects.
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    return urlopen(request, timeout=25)
 
 
 def get_json(url):
