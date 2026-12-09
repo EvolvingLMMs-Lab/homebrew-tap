@@ -1,0 +1,87 @@
+name: Sync The Harness Cask
+
+on:
+  schedule:
+    - cron: '2,12,22,32,42,52 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Check and verify upstream without committing
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: sync-harness
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    outputs:
+      candidate: ${{ steps.validate.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -v
+      - id: validate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          candidate="$(python3 scripts/sync_harness.py --channel stable)"
+          printf 'candidate=%s\n' "$candidate" >> "$GITHUB_OUTPUT"
+          if [[ "$candidate" == '{}' ]]; then
+            echo 'The Harness Cask is current.'
+          else
+            printf 'Verified candidate: %s\n' "$candidate"
+          fi
+
+  update:
+    needs: verify
+    if: >-
+      github.repository == 'EvolvingLMMs-Lab/homebrew-tap' &&
+      github.ref == 'refs/heads/main' &&
+      needs.verify.outputs.candidate != '' && needs.verify.outputs.candidate != '{}' &&
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - env:
+          CANDIDATE: ${{ needs.verify.outputs.candidate }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          cask='Casks/the-harness.rb'
+          script="$RUNNER_TEMP/sync_harness.py"
+          cp scripts/sync_harness.py "$script"
+          version="$(jq -er .version <<< "$CANDIDATE")"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Use the verified workflow's script and the latest tap contents on each attempt.
+          for attempt in 1 2; do
+            git fetch --no-tags --depth=1 origin refs/heads/main
+            git switch --detach FETCH_HEAD
+            python3 "$script" --channel stable --apply "$CANDIDATE"
+            if git diff --quiet -- "$cask"; then
+              echo 'The verified pin is already present.'
+              exit 0
+            fi
+            git add -- "$cask"
+            git diff --cached --check
+            [[ "$(git diff --cached --name-only)" == "$cask" ]]
+            git commit -m "chore: bump the harness to $version"
+            if git push origin HEAD:refs/heads/main; then
+              exit 0
+            fi
+            echo "Push attempt $attempt failed; will not force-push."
+          done
+          exit 1

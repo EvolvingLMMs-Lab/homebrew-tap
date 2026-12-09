@@ -34,7 +34,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          candidate="$(python3 scripts/sync_harness_dev.py)"
+          candidate="$(python3 scripts/sync_harness.py --channel dev)"
           printf 'candidate=%s\n' "$candidate" >> "$GITHUB_OUTPUT"
           if [[ "$candidate" == '{}' ]]; then
             echo 'The Harness Dev Cask is current.'
@@ -61,8 +61,8 @@ jobs:
         shell: bash
         run: |
           cask='Casks/the-harness@dev.rb'
-          script="$RUNNER_TEMP/sync_harness_dev.py"
-          cp scripts/sync_harness_dev.py "$script"
+          script="$RUNNER_TEMP/sync_harness.py"
+          cp scripts/sync_harness.py "$script"
           version="$(jq -er .version <<< "$CANDIDATE")"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -70,7 +70,7 @@ jobs:
           for attempt in 1 2; do
             git fetch --no-tags --depth=1 origin refs/heads/main
             git switch --detach FETCH_HEAD
-            python3 "$script" --apply "$CANDIDATE"
+            python3 "$script" --channel dev --apply "$CANDIDATE"
             if git diff --quiet -- "$cask"; then
               echo 'The verified pin is already present.'
               exit 0
