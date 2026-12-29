@@ -1,6 +1,6 @@
 cask "the-harness@dev" do
-  version "0.93.0-dev.694"
-  sha256 "8240ab8be2727c015654faee89243be4089a74d815013c004f247d45deaaec7a"
+  version "0.93.0-dev.695"
+  sha256 "d3d03d0936fe114061c0b505ae1472db4e768a058be70431e6397fc39acffb83"
 
   url "https://github.com/EvolvingLMMs-Lab/the-harness/releases/download/dev/The.Harness.Dev_#{version}_aarch64.dmg"
   name "The Harness Dev"
